@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>Thống kê đơn hàng — Orders Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/orders.css}">
+</head>
+<body>
+<!-- Thanh tiêu đề tối giản cho web quản lý -->
+<header class="app-bar">
+    <div class="app-bar__inner">
+        <div class="brand">
+            <span class="brand__mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+                    <rect x="9" y="3" width="6" height="4" rx="1"/>
+                    <path d="M9 12h6"/>
+                    <path d="M9 16h4"/>
+                </svg>
+            </span>
+            <h1 class="brand__title">Thống kê đơn hàng</h1>
+        </div>
+    </div>
+</header>
+
+<main class="page-container">
+    <!-- Thông báo cập nhật thành công -->
+    <div id="toastBanner" class="toast-banner" role="status" aria-live="polite" hidden>
+        <svg class="icon toast-banner__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        <span id="toastBannerText"></span>
+    </div>
+
+    <!-- Thanh công cụ lọc & thống kê (YC2 & YC3) -->
+    <section class="panel toolbar-panel" aria-label="Bộ lọc và thống kê đơn hàng">
+        <!-- YC2: Lọc theo khoảng ngày -->
+        <form id="dateFilterForm" class="toolbar-row" method="get" th:action="@{/orders}" novalidate>
+            <input type="hidden" name="mode" value="date">
+
+            <div class="field-group">
+                <label class="field-label" for="startDate">Danh sách từ</label>
+                <div class="date-control">
+                    <input
+                            type="text"
+                            id="startDate"
+                            name="startDate"
+                            class="input date-input"
+                            th:classappend="${dateErrors.containsKey('startDate')} ? ' input--error' : ''"
+                            th:value="${startDate}"
+                            placeholder="dd/MM/yyyy"
+                            autocomplete="off"
+                    >
+                    <input type="date" class="native-date-proxy" data-target="startDate" aria-label="Chọn ngày bắt đầu" tabindex="-1">
+                    <button type="button" class="icon-btn" data-proxy-for="startDate" title="Chọn ngày từ lịch" aria-label="Mở lịch chọn ngày bắt đầu">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="16" y1="2" x2="16" y2="6"/>
+                            <line x1="8" y1="2" x2="8" y2="6"/>
+                            <line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                    </button>
+                </div>
+                <p class="field-error" th:if="${dateErrors.containsKey('startDate')}" th:text="${dateErrors['startDate']}"></p>
+            </div>
+
+            <div class="field-group">
+                <label class="field-label" for="endDate">Đến ngày</label>
+                <div class="date-control">
+                    <input
+                            type="text"
+                            id="endDate"
+                            name="endDate"
+                            class="input date-input"
+                            th:classappend="${dateErrors.containsKey('endDate')} ? ' input--error' : ''"
+                            th:value="${endDate}"
+                            placeholder="dd/MM/yyyy"
+                            autocomplete="off"
+                    >
+                    <input type="date" class="native-date-proxy" data-target="endDate" aria-label="Chọn ngày kết thúc" tabindex="-1">
+                    <button type="button" class="icon-btn" data-proxy-for="endDate" title="Chọn ngày từ lịch" aria-label="Mở lịch chọn ngày kết thúc">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="16" y1="2" x2="16" y2="6"/>
+                            <line x1="8" y1="2" x2="8" y2="6"/>
+                            <line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                    </button>
+                </div>
+                <p class="field-error" th:if="${dateErrors.containsKey('endDate')}" th:text="${dateErrors['endDate']}"></p>
+            </div>
+
+            <div class="toolbar-action">
+                <button type="submit" class="btn btn--primary">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    <span>Xem</span>
+                </button>
+            </div>
+        </form>
+
+        <div class="toolbar-divider" role="separator"></div>
+
+        <!-- YC3 + Trạng thái lọc & nút Xem tất cả cùng 1 hàng -->
+        <div class="toolbar-bottom-row">
+            <form id="topFilterForm" class="toolbar-row toolbar-row--inline" method="get" th:action="@{/orders}">
+                <input type="hidden" name="mode" value="top">
+
+                <div class="top-control">
+                    <label class="field-label field-label--inline" for="topN">Top</label>
+                    <select id="topN" name="topN" class="input select-compact">
+                        <option
+                                th:each="opt : ${topOptions}"
+                                th:value="${opt}"
+                                th:text="${opt}"
+                                th:selected="${opt == selectedTopN}">
+                        </option>
+                    </select>
+                    <span class="top-control__text">Đơn hàng có tổng số tiền bán cao nhất</span>
+                </div>
+
+                <button type="submit" class="btn btn--neutral">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="20" x2="18" y2="10"/>
+                        <line x1="12" y1="20" x2="12" y2="4"/>
+                        <line x1="6" y1="20" x2="6" y2="14"/>
+                    </svg>
+                    <span>Xem top</span>
+                </button>
+
+                <p class="field-error field-error--full" th:if="${topError != null}" th:text="${topError}"></p>
+            </form>
+
+            <div class="filter-status-inline">
+                <span class="mode-tag" th:if="${activeMode == 'all'}">
+                    Tất cả đơn hàng
+                </span>
+                <span class="mode-tag mode-tag--active" th:if="${activeMode == 'date'}">
+                    Từ <strong th:text="${startDate}"></strong> đến <strong th:text="${endDate}"></strong>
+                </span>
+                <span class="mode-tag mode-tag--active" th:if="${activeMode == 'top'}">
+                    Top <strong th:text="${selectedTopN}"></strong> tổng tiền cao nhất
+                </span>
+                <a class="btn btn--ghost btn--sm" th:if="${activeMode != 'all'}" th:href="@{/orders}">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                        <path d="M3 3v5h5"/>
+                    </svg>
+                    <span>Xem tất cả</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bảng dữ liệu đơn hàng (YC1 & YC4) -->
+    <section class="panel table-panel" aria-label="Danh sách đơn hàng">
+        <div class="table-scroll">
+            <table class="data-table">
+                <colgroup>
+                    <col class="col-stt">
+                    <col class="col-id">
+                    <col class="col-product">
+                    <col class="col-price">
+                    <col class="col-type">
+                    <col class="col-date">
+                    <col class="col-qty">
+                    <col class="col-total">
+                    <col class="col-action">
+                </colgroup>
+                <thead>
+                <tr>
+                    <th class="align-center">STT</th>
+                    <th class="align-center">Mã đơn hàng</th>
+                    <th>Tên sản phẩm</th>
+                    <th class="align-right">Giá (USD)</th>
+                    <th>Loại sản phẩm</th>
+                    <th class="align-center">Ngày mua</th>
+                    <th class="align-center">Số lượng</th>
+                    <th class="align-right">Tổng tiền (USD)</th>
+                    <th class="align-center">Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr class="empty-row" th:if="${ordersPage.isEmpty()}">
+                    <td colspan="9" class="empty-cell">
+                        Không tìm thấy đơn hàng nào phù hợp với điều kiện hiện tại.
+                    </td>
+                </tr>
+                <tr th:each="order, stat : ${ordersPage.content}">
+                    <td class="align-center text-muted num" th:text="${ordersPage.number * ordersPage.size + stat.index + 1}">1</td>
+                    <td class="align-center order-code num" th:text="${order.id}">200</td>
+                    <td class="product-name cell-ellipsis" th:text="${order.productName}" th:title="${order.productName}">iPhone X</td>
+                    <td class="align-right num"
+                        th:text="${order.productPrice.remainder(T(java.math.BigDecimal).ONE).compareTo(T(java.math.BigDecimal).ZERO) == 0 ? #numbers.formatDecimal(order.productPrice, 1, 'COMMA', 0, 'POINT') : #numbers.formatDecimal(order.productPrice, 1, 'COMMA', 2, 'POINT')}">
+                        1,000
+                    </td>
+                    <td class="cell-ellipsis">
+                        <span class="type-chip" th:text="${order.productTypeName}" th:title="${order.productTypeName}">Điện thoại</span>
+                    </td>
+                    <td class="align-center num" th:text="${#temporals.format(order.purchaseDate, 'dd/MM/yyyy')}">02/11/2026</td>
+                    <td class="align-center num" th:text="${order.quantity}">1</td>
+                    <td class="align-right total-cell num"
+                        th:text="${order.totalAmount.remainder(T(java.math.BigDecimal).ONE).compareTo(T(java.math.BigDecimal).ZERO) == 0 ? #numbers.formatDecimal(order.totalAmount, 1, 'COMMA', 0, 'POINT') : #numbers.formatDecimal(order.totalAmount, 1, 'COMMA', 2, 'POINT')}">
+                        1,000
+                    </td>
+                    <td class="align-center">
+                        <button
+                                type="button"
+                                class="btn-edit"
+                                th:attr="data-order-id=${order.id}">
+                            <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 20h9"/>
+                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                            </svg>
+                            <span>Sửa</span>
+                        </button>
+                    </td>
+                </tr>
+                <!-- Giữ cố định khung danh sách đủ 5 dòng khi số bản ghi ít hơn 5 -->
+                <th:block th:if="${!ordersPage.isEmpty() and ordersPage.numberOfElements < ordersPage.size}">
+                    <tr class="filler-row"
+                        aria-hidden="true"
+                        th:each="filler : ${#numbers.sequence(1, ordersPage.size - ordersPage.numberOfElements)}">
+                        <td colspan="9">&nbsp;</td>
+                    </tr>
+                </th:block>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Thanh chân bảng: Thông tin tổng quan + Phân trang (YC4) -->
+        <footer class="table-footer">
+            <div class="table-summary">
+                <span th:if="${ordersPage.totalElements > 0}">
+                    Hiển thị
+                    <strong th:text="${ordersPage.number * ordersPage.size + 1}">1</strong>–<strong th:text="${ordersPage.number * ordersPage.size + ordersPage.numberOfElements}">5</strong>
+                    trong tổng <strong th:text="${ordersPage.totalElements}">15</strong> đơn hàng
+                    <span class="summary-sep">&middot;</span>
+                    Trang <strong th:text="${ordersPage.number + 1}">1</strong>/<strong th:text="${ordersPage.totalPages}">3</strong>
+                </span>
+                <span th:if="${ordersPage.totalElements == 0}">
+                    Tổng cộng: <strong>0</strong> đơn hàng
+                </span>
+            </div>
+
+            <nav class="pagination" th:if="${ordersPage.totalPages > 0}" aria-label="Phân trang đơn hàng">
+                <ul class="pagination__list">
+                    <li th:if="${ordersPage.hasPrevious()}">
+                        <a class="page-btn"
+                           th:href="@{/orders(
+                               mode=${activeMode},
+                               startDate=${activeMode == 'date' ? startDate : null},
+                               endDate=${activeMode == 'date' ? endDate : null},
+                               topN=${activeMode == 'top' ? selectedTopN : null},
+                               page=${ordersPage.number - 1}
+                           )}">
+                            &laquo; Trước
+                        </a>
+                    </li>
+                    <li th:unless="${ordersPage.hasPrevious()}">
+                        <span class="page-btn page-btn--disabled" aria-disabled="true">&laquo; Trước</span>
+                    </li>
+
+                    <li th:each="pageIdx : ${#numbers.sequence(0, ordersPage.totalPages - 1)}">
+                        <a class="page-btn"
+                           th:classappend="${pageIdx == ordersPage.number} ? ' page-btn--active' : ''"
+                           th:attr="aria-current=${pageIdx == ordersPage.number ? 'page' : null}"
+                           th:href="@{/orders(
+                               mode=${activeMode},
+                               startDate=${activeMode == 'date' ? startDate : null},
+                               endDate=${activeMode == 'date' ? endDate : null},
+                               topN=${activeMode == 'top' ? selectedTopN : null},
+                               page=${pageIdx}
+                           )}"
+                           th:text="${pageIdx + 1}">
+                            1
+                        </a>
+                    </li>
+
+                    <li th:if="${ordersPage.hasNext()}">
+                        <a class="page-btn"
+                           th:href="@{/orders(
+                               mode=${activeMode},
+                               startDate=${activeMode == 'date' ? startDate : null},
+                               endDate=${activeMode == 'date' ? endDate : null},
+                               topN=${activeMode == 'top' ? selectedTopN : null},
+                               page=${ordersPage.number + 1}
+                           )}">
+                            Sau &raquo;
+                        </a>
+                    </li>
+                    <li th:unless="${ordersPage.hasNext()}">
+                        <span class="page-btn page-btn--disabled" aria-disabled="true">Sau &raquo;</span>
+                    </li>
+                </ul>
+            </nav>
+        </footer>
+    </section>
+</main>
+
+<!-- Popup Chỉnh sửa đơn hàng (YC5) -->
+<div id="editOrderModal" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="editModalTitle" hidden>
+    <div class="modal-card">
+        <div class="modal-card__header">
+            <h2 id="editModalTitle">
+                Chỉnh sửa cho đơn hàng mã số <span id="modalOrderId"></span>
+            </h2>
+            <button type="button" id="closeModalBtn" class="icon-btn icon-btn--close" aria-label="Đóng cửa sổ chỉnh sửa">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
+        </div>
+
+        <form id="editOrderForm" class="modal-card__body" novalidate>
+            <input type="hidden" id="editOrderIdInput">
+
+            <div id="modalGeneralError" class="alert-error" role="alert" hidden></div>
+
+            <div class="modal-field">
+                <label class="field-label" for="editProductTypeId">
+                    Loại sản phẩm <span class="req">(*)</span>
+                </label>
+                <select id="editProductTypeId" name="productTypeId" class="input">
+                    <option th:each="pt : ${productTypes}" th:value="${pt.id}" th:text="${pt.name}"></option>
+                </select>
+                <p id="error-productTypeId" class="field-error" hidden></p>
+            </div>
+
+            <div class="modal-field">
+                <label class="field-label" for="editProductId">
+                    Sản phẩm <span class="req">(*)</span>
+                </label>
+                <select id="editProductId" name="productId" class="input">
+                    <option value="">-- Đang tải sản phẩm... --</option>
+                </select>
+                <p id="error-productId" class="field-error" hidden></p>
+            </div>
+
+            <div class="modal-field">
+                <label class="field-label" for="editPurchaseDate">
+                    Ngày mua <span class="req">(*)</span>
+                </label>
+                <div class="date-control date-control--full">
+                    <input
+                            type="text"
+                            id="editPurchaseDate"
+                            name="purchaseDate"
+                            class="input date-input"
+                            placeholder="dd/MM/yyyy"
+                            autocomplete="off"
+                    >
+                    <input type="date" class="native-date-proxy" data-target="editPurchaseDate" aria-label="Chọn ngày mua" tabindex="-1">
+                    <button type="button" class="icon-btn" data-proxy-for="editPurchaseDate" title="Chọn ngày từ lịch" aria-label="Mở lịch chọn ngày mua">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="16" y1="2" x2="16" y2="6"/>
+                            <line x1="8" y1="2" x2="8" y2="6"/>
+                            <line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                    </button>
+                </div>
+                <p id="error-purchaseDate" class="field-error" hidden></p>
+            </div>
+
+            <div class="modal-field">
+                <label class="field-label" for="editQuantity">
+                    Số lượng <span class="req">(*)</span>
+                </label>
+                <input
+                        type="text"
+                        id="editQuantity"
+                        name="quantity"
+                        class="input"
+                        inputmode="numeric"
+                        placeholder="Nhập số nguyên dương"
+                        autocomplete="off"
+                >
+                <p id="error-quantity" class="field-error" hidden></p>
+            </div>
+
+            <div class="total-preview" id="editTotalPreview" hidden>
+                <span>Tổng tiền dự kiến</span>
+                <strong id="editTotalPreviewValue" class="num">0 USD</strong>
+            </div>
+
+            <div class="modal-card__footer">
+                <button type="button" id="cancelModalBtn" class="btn btn--ghost">Hủy</button>
+                <button type="submit" id="submitEditBtn" class="btn btn--primary">Sửa</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/orders.js}" defer></script>
+</body>
+</html>
